@@ -50,7 +50,7 @@
 
   function cidLink(cid, label = "CID") {
     return ipfs.validCid(cid)
-      ? `<p class="cid-row">${escape(label)} <a data-cid-link="${cid}" href="https://gateway.pinata.cloud/ipfs/${cid}" target="_blank" rel="noopener noreferrer">${cid}</a></p>`
+      ? `<p class="cid-row">${escape(label)} <a data-cid-link="${cid}" href="${escape(ipfs.gateway + cid)}" target="_blank" rel="noopener noreferrer">${cid}</a></p>`
       : (cid ? `<p class="cid-row">${escape(label)} ${escape(cid)}</p>` : "");
   }
 
@@ -567,11 +567,16 @@
     dialog.showModal();
   }
 
-  function status(title, detail = "", kind = "info") {
+  let statusTimer;
+  function status(title, detail = "", kind = "info", autoHideMs = 0) {
+    clearTimeout(statusTimer);
     $("status-title").textContent = title;
     $("status-detail").textContent = detail;
     $("status").dataset.kind = kind;
     $("status").hidden = false;
+    if (autoHideMs > 0) {
+      statusTimer = setTimeout(() => { $("status").hidden = true; }, autoHideMs);
+    }
     if (dialog.open) {
       const inline = dialog.querySelector(".form-status");
       inline.className = `notice form-status ${kind}`;
@@ -689,7 +694,7 @@
           throw error;
         }
       }
-      status("Transaction confirmed", result.hash);
+      status("Transaction confirmed", result.hash, "info", 5000);
       if (startingDialog && dialog.open && dialog.dataset.action === startingDialog) dialog.close();
       if (method === "registerUser") $("register-form").reset();
       await refresh(true);
@@ -829,7 +834,7 @@
       ipfs.saveSettings(form.elements.mode.value, form.elements.jwt.value);
       dialog.close();
       renderWallet();
-      status("Storage settings saved");
+      status("Storage settings saved", "", "info", 4000);
       return;
     }
     if (state.busy) return;

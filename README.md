@@ -81,9 +81,9 @@ cp .env.example .env
 ```
 
 In the web app:
-1. Click **Storage Settings** in the top bar.
-2. Select **Pinata IPFS (Recommended)**, paste your Pinata JWT, and save. The JWT stays only in `sessionStorage` for the current tab and is never written to source files.
-3. For offline testing without a Pinata account, select **Local Dev IPFS** to store content-addressed files in `.local-ipfs/` via `server.mjs`.
+1. Click **Storage · Local dev** (or **Storage · Pinata**) in the top bar.
+2. Select **Pinata**, paste your Pinata JWT, and save. The JWT stays only in `sessionStorage` for the current tab and is never written to source files.
+3. For offline testing without a Pinata account, select **Local development** to store content-addressed files in `.local-ipfs/` via `server.mjs`.
 
 ## Testing Deadline Expiry & Non-Return Disputes Locally
 

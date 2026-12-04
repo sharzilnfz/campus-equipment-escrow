@@ -2,7 +2,9 @@
   const modeKey = "escrowStorageMode";
   const jwtKey = "pinataJwt";
   const pinataApi = "https://api.pinata.cloud/pinning";
-  const gateway = "https://gateway.pinata.cloud/ipfs/";
+  const rawGateway = window.ESCROW_CONFIG?.pinataGateway || "https://gateway.pinata.cloud/ipfs/";
+  const gateway = rawGateway.endsWith("/") ? rawGateway : `${rawGateway}/`;
+  const allowedImageTypes = new Set(["image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"]);
   const validCid = (cid) => typeof cid === "string" && /^[a-zA-Z0-9]+$/.test(cid);
   const readMode = () => localStorage.getItem(modeKey) || (readJwt() ? "pinata" : "local");
   const readJwt = () => sessionStorage.getItem(jwtKey) || "";
@@ -48,7 +50,9 @@
   }
 
   async function uploadFile(file, settings = getSettings()) {
-    if (!file?.size || !file.type.startsWith("image/")) throw new Error("Choose an image file.");
+    if (!file?.size || !allowedImageTypes.has(file.type)) {
+      throw new Error("Choose a PNG, JPEG, WebP, GIF, or AVIF image.");
+    }
     if (settings.mode === "local" && file.size > 10 * 1024 * 1024) {
       throw new Error("Local storage supports images up to 10 MB.");
     }
@@ -123,6 +127,7 @@
   }
 
   window.EscrowIPFS = {
+    gateway,
     getSettings,
     saveSettings,
     assetUrl,

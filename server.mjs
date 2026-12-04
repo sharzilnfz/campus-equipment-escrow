@@ -49,20 +49,40 @@ function computeMockCid(buffer) {
   return toBase58(multihash);
 }
 
+const ALLOWED_UPLOAD_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+]);
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
 function readBody(req, maxBytes = 10 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let total = 0;
+    let exceeded = false;
     req.on("data", (chunk) => {
+      if (exceeded) return;
       total += chunk.length;
       if (total > maxBytes) {
-        reject(new Error("Payload exceeds 10MB limit"));
-        req.destroy();
+        exceeded = true;
+        req.resume();
+        reject(new HttpError(413, "Payload exceeds 10MB limit"));
         return;
       }
       chunks.push(chunk);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("end", () => {
+      if (!exceeded) resolve(Buffer.concat(chunks));
+    });
     req.on("error", reject);
   });
 }
@@ -88,7 +108,12 @@ const server = http.createServer(async (req, res) => {
     // Local dev IPFS pinning fallback (used only when user selects Local Dev IPFS mode without a Pinata JWT)
     if (req.method === "POST" && pathname === "/api/local-ipfs/pin-json") {
       const raw = await readBody(req);
-      const parsed = JSON.parse(raw.toString("utf8"));
+      let parsed;
+      try {
+        parsed = JSON.parse(raw.toString("utf8"));
+      } catch {
+        throw new HttpError(400, "Invalid JSON payload");
+      }
       const normalized = Buffer.from(JSON.stringify(parsed, null, 2), "utf8");
       const cid = computeMockCid(normalized);
       fs.writeFileSync(path.join(localIpfsDir, cid), normalized);
@@ -101,13 +126,16 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "POST" && pathname === "/api/local-ipfs/pin-file") {
       const raw = await readBody(req);
-      const contentType = req.headers["x-file-type"] || "application/octet-stream";
-      if (!raw.length) return sendJson(res, 400, { error: "Empty file upload" });
+      const rawType = String(req.headers["x-file-type"] || "").split(";")[0].trim().toLowerCase();
+      if (!ALLOWED_UPLOAD_TYPES.has(rawType)) {
+        throw new HttpError(415, "Only PNG, JPEG, WebP, GIF, and AVIF images are allowed");
+      }
+      if (!raw.length) throw new HttpError(400, "Empty file upload");
       const cid = computeMockCid(raw);
       fs.writeFileSync(path.join(localIpfsDir, cid), raw);
       fs.writeFileSync(
         path.join(localIpfsDir, `${cid}.meta.json`),
-        JSON.stringify({ contentType })
+        JSON.stringify({ contentType: rawType })
       );
       return sendJson(res, 200, { IpfsHash: cid, PinSize: raw.length });
     }
@@ -122,12 +150,17 @@ const server = http.createServer(async (req, res) => {
       const metaPath = path.join(localIpfsDir, `${cid}.meta.json`);
       if (fs.existsSync(metaPath)) {
         try {
-          contentType = JSON.parse(fs.readFileSync(metaPath, "utf8")).contentType || contentType;
+          const stored = JSON.parse(fs.readFileSync(metaPath, "utf8")).contentType;
+          if (stored === "application/json; charset=utf-8" || ALLOWED_UPLOAD_TYPES.has(stored)) {
+            contentType = stored;
+          }
         } catch {}
       }
       res.writeHead(200, {
         "Content-Type": contentType,
         "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "default-src 'none'; sandbox",
       });
       return fs.createReadStream(filePath).pipe(res);
     }
@@ -163,7 +196,8 @@ const server = http.createServer(async (req, res) => {
     });
     fs.createReadStream(resolved).pipe(res);
   } catch (err) {
-    sendJson(res, 500, { error: err?.message || "Internal server error" });
+    const code = err instanceof HttpError ? err.status : 500;
+    sendJson(res, code, { error: err?.message || "Internal server error" });
   }
 });
 

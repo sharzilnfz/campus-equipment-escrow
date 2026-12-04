@@ -83,7 +83,7 @@ nav a:hover { color: var(--green-dark); text-decoration: underline; }
 .filters button { min-height: 36px; padding: 5px 12px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: .875rem; font-weight: 670; }
 .filters button[aria-pressed="true"] { background: white; box-shadow: 0 1px 4px #1c302014; color: var(--ink); }
 label { display: grid; gap: 5px; font-size: .875rem; font-weight: 650; }
-.sort { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.sort { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
 input:not([type="range"]), select, textarea { width: 100%; min-width: 0; min-height: 42px; border: 1px solid #c8d4cb; border-radius: 8px; color: var(--ink); background: white; padding: 8px 10px; }
 input[type="file"] { padding: 5px 8px; }
 input::file-selector-button { margin-right: 8px; cursor: pointer; border: 0; border-radius: 5px; padding: 4px 7px; background: var(--mint); color: var(--green-dark); }

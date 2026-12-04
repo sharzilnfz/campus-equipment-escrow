@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "test:contracts": "forge test -vv",
-    "deploy:local": "node scripts/deploy-local.mjs",
-    "serve": "node server.mjs"
+    "deploy:local": "node --env-file-if-exists=.env scripts/deploy-local.mjs",
+    "serve": "node --env-file-if-exists=.env server.mjs"
   },
   "dependencies": {
     "ethers": "^6.13.4"
