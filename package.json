@@ -1,0 +1,14 @@
+{
+  "name": "campus-equipment-escrow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:contracts": "forge test -vv",
+    "deploy:local": "node scripts/deploy-local.mjs",
+    "serve": "node server.mjs"
+  },
+  "dependencies": {
+    "ethers": "^6.13.4"
+  }
+}
