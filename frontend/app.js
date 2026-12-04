@@ -62,10 +62,6 @@
     for (const link of container.querySelectorAll("[data-cid-link]")) {
       ipfs.assetUrl(link.dataset.cidLink).then((url) => {
         link.href = url;
-        if (url.startsWith("/")) {
-          link.download = link.dataset.cidLink;
-          link.removeAttribute("target");
-        }
       });
     }
     for (const tile of container.querySelectorAll("[data-image]")) {
@@ -111,6 +107,8 @@
     $("claim-button").disabled = !state.ready || !onTargetChain() || balance === 0n || state.busy;
     $("wallet-button").textContent = account ? "Wallet connected" : ethereum ? "Connect MetaMask" : "MetaMask unavailable";
     $("wallet-button").disabled = !!account || !ethereum;
+    const storageMode = ipfs.getSettings().mode;
+    $("storage-button").textContent = storageMode === "pinata" ? "Storage · Pinata" : "Storage · Local dev";
     $("registration").hidden = !canWrite("UNREGISTERED");
     for (const input of $("register-form").elements) input.disabled = state.busy;
     $("new-listing").hidden = !canWrite("REGISTERED");
@@ -830,6 +828,7 @@
     if (form.id === "storage-form") {
       ipfs.saveSettings(form.elements.mode.value, form.elements.jwt.value);
       dialog.close();
+      renderWallet();
       status("Storage settings saved");
       return;
     }
@@ -855,8 +854,8 @@
       void transact("bookEquipment", async () => {
         const item = state.listings.find(({ item }) => String(item.id) === form.dataset.id)?.item;
         if (!item || item.status !== 0n) throw new Error("This listing is no longer available.");
-        const pickup = new Date(data.get("pickup")).getTime() / 1000;
-        const returned = new Date(data.get("returned")).getTime() / 1000;
+        const pickup = Math.floor(new Date(data.get("pickup")).getTime() / 1000);
+        const returned = Math.floor(new Date(data.get("returned")).getTime() / 1000);
         if (!Number.isSafeInteger(pickup) || !Number.isSafeInteger(returned) || pickup <= chainNow() || returned <= pickup) {
           throw new Error("Choose a future pickup deadline and a later return deadline.");
         }
