@@ -50,7 +50,7 @@
 
   function cidLink(cid, label = "CID") {
     return ipfs.validCid(cid)
-      ? `<p class="cid-row">${escape(label)} <a data-cid-link="${cid}" href="${escape(ipfs.gateway + cid)}" target="_blank" rel="noopener noreferrer">${cid}</a></p>`
+      ? `<p class="cid-row"><span>${escape(label)}</span> <a data-cid-link="${cid}" href="${escape(ipfs.gateway + cid)}" title="${cid}" target="_blank" rel="noopener noreferrer">${cid}</a></p>`
       : (cid ? `<p class="cid-row">${escape(label)} ${escape(cid)}</p>` : "");
   }
 
@@ -84,8 +84,8 @@
       UNREGISTERED: "Unregistered wallet",
     }[role]) || (account ? "Connected wallet" : "Wallet disconnected");
     $("profile-name").textContent = name;
-    $("profile-detail").textContent = account
-      ? `${shortAddress(account)}${role ? " · " + role.toLowerCase() : ""}${chain === null ? "" : " · Chain " + chain}`
+    $("profile-detail").innerHTML = account
+      ? `${escape(shortAddress(account))}${role ? ` · <span class="wallet-role">${escape(role.toLowerCase())}</span>` : ""}${chain === null ? "" : " · Chain " + chain}`
       : (ethereum ? "" : "MetaMask required to transact");
     $("profile-detail").title = account;
     const avatar = $("profile-avatar");
@@ -157,10 +157,12 @@
       const description = metadataText(details?.description);
       const condition = metadataText(details?.conditionNotes);
       return `<article class="panel listing-card">
-        ${media(details?.imageCID, title, details ? "No listing photo" : "Listing photo unavailable")}
+        <div class="listing-frame">
+          ${media(details?.imageCID, title, details ? "No listing photo" : "Listing photo unavailable")}
+          <span class="badge ${available ? "good" : ""}">${available ? "Available" : "Unavailable"}</span>
+        </div>
         <div class="listing-body">
-          <div class="card-top"><div><p class="metadata">Listing #${item.id}${category ? " · " + escape(category) : ""}</p><h3>${escape(title)}</h3></div>
-            <span class="badge ${available ? "good" : ""}">${available ? "Available" : "Unavailable"}</span></div>
+          <div><h3>${escape(title)}</h3><p class="metadata">Listing #${item.id}${category ? " · " + escape(category) : ""}</p></div>
           <p class="metadata">Owner ${addressLabel(item.owner)}${mine ? " (you)" : ""}</p>
           ${description ? `<p>${escape(description)}</p>` : ""}
           ${condition ? `<p class="metadata"><strong>Condition</strong> ${escape(condition)}</p>` : ""}
@@ -171,7 +173,10 @@
         ${available && !mine && canWrite("REGISTERED")
           ? `<div class="listing-footer">${action("book", "Book equipment", item.id, "primary")}</div>` : ""}
       </article>`;
-    }).join("") || '<div class="empty"><p>No equipment matches this filter.</p></div>';
+    }).join("") || `<div class="empty"><p>${
+      !state.ready ? "Equipment listings could not be loaded."
+        : state.listings.length ? "No equipment matches this filter." : "No equipment has been listed yet."
+    }</p></div>`;
     hydrate(grid);
   }
 
@@ -203,7 +208,7 @@
       : "Projected credits on return approval";
     return `<div class="receipt"><h4 class="receipt-title">Split receipt</h4><p>${summary}</p><dl>
       ${rows.map(([label, value], index) =>
-        `<div${index === rows.length - 1 ? ' class="total"' : ""}><dt>${label}</dt><dd title="${value} Wei">${money(value)}</dd></div>`
+        `<div class="${index === rows.length - 1 ? "total" : index === 2 ? "payout-start" : ""}"><dt>${label}</dt><dd title="${value} Wei">${money(value)}</dd></div>`
       ).join("")}</dl></div>`;
   }
 
@@ -224,7 +229,7 @@
 
   function inspection(record, listing) {
     const { booking, returned, evidence } = record;
-    return `<section class="inspection"><h4>Photo inspection</h4><div class="photo-grid">
+    return `<section class="inspection"><h4>Photo comparison</h4><div class="photo-grid">
       ${photo("Before rental", listing?.item.ipfsDetailsCID, listing?.details, "No listing photo", true)}
       ${photo("Return proof", booking.ipfsReturnCID, returned, "No return reported")}
       ${photo("Dispute evidence", booking.ipfsEvidenceCID, evidence, "No evidence submitted")}
@@ -277,17 +282,24 @@
     const deposit = booking.deposit;
     const raw = locked ? eth(deposit) : drafts.get(booking.id) ?? "0";
     return `<form class="arbitration" data-arbitration="${booking.id}">
-      <h4>Deposit split</h4>
-      ${locked ? '<p class="notice warning">No return was reported. The owner receives the full deposit and the listing stays unavailable.</p>' : ""}
-      <div class="split-bar" aria-hidden="true"><span></span></div>
-      <div class="split-labels"><strong data-owner-share></strong><strong data-borrower-share></strong></div>
-      <label>Owner’s share of the security deposit
-        <input name="split" type="range" min="0" max="${sliderSteps(deposit)}" step="1" ${locked ? "disabled" : ""}>
-      </label>
-      <label>Deposit awarded to owner (ETH)
-        <input name="award" type="number" inputmode="decimal" min="0" max="${eth(deposit)}" step="any" value="${escape(raw)}" required ${locked ? "disabled" : ""}>
-      </label>
-      <p class="help" data-award-error role="status" hidden>Enter a valid ETH amount between 0 and ${eth(deposit)} with up to 18 decimal places.</p>
+      <div class="split-controls">
+        <div class="split-head"><h4>Deposit split</h4>${locked ? '<span class="lock-state">100% locked</span>' : ""}</div>
+        ${locked ? '<p class="notice warning">No return was reported. The owner receives the full deposit and the listing stays unavailable.</p>' : ""}
+        <div class="split-readout">
+          <div class="split-labels">
+            <div>Owner<strong data-owner-share></strong></div>
+            <div>Borrower<strong data-borrower-share></strong></div>
+          </div>
+          <div class="split-bar" aria-hidden="true"><span></span></div>
+        </div>
+        <label>Owner’s share of the security deposit
+          <input name="split" type="range" min="0" max="${sliderSteps(deposit)}" step="1" ${locked ? "disabled" : ""}>
+        </label>
+        <label>Deposit awarded to owner (ETH)
+          <input name="award" type="number" inputmode="decimal" min="0" max="${eth(deposit)}" step="any" value="${escape(raw)}" required ${locked ? "disabled" : ""}>
+        </label>
+        <p class="help" data-award-error role="status" hidden>Enter a valid ETH amount between 0 and ${eth(deposit)} with up to 18 decimal places.</p>
+      </div>
       <div data-preview></div>
       <button class="button primary" type="submit">Resolve dispute</button>
     </form>`;
@@ -301,11 +313,29 @@
     split.value = String(steps);
     split.setAttribute("aria-valuetext", value === null ? "Invalid award" : money(value));
     form.querySelector(".split-bar").style.setProperty("--award-width", `${Number(steps) / Number(max) * 100}%`);
-    form.querySelector("[data-owner-share]").textContent = value === null ? "Owner —" : `Owner ${money(value)}`;
-    form.querySelector("[data-borrower-share]").textContent = value === null ? "Borrower —" : `Borrower ${money(booking.deposit - value)}`;
+    form.querySelector("[data-owner-share]").textContent = value === null ? "—" : money(value);
+    form.querySelector("[data-borrower-share]").textContent = value === null ? "—" : money(booking.deposit - value);
     form.querySelector("[data-award-error]").hidden = value !== null;
     form.querySelector("[data-preview]").innerHTML = value === null ? "" : receipt(booking, value, true);
     form.querySelector('[type="submit"]').disabled = state.busy || value === null;
+  }
+
+  function bookingProgress(booking) {
+    const status = Number(booking.status);
+    const disputed = status === DISPUTED || !!booking.ipfsEvidenceCID;
+    const steps = [BOOKED];
+    if (status === CANCELLED || status === EXPIRED) {
+      steps.push(status);
+    } else {
+      steps.push(IN_USE);
+      if (!disputed || booking.returnReported) steps.push(RETURN_REPORTED);
+      if (disputed) steps.push(DISPUTED);
+      steps.push(RESOLVED);
+    }
+    const current = steps.indexOf(status);
+    return `<ol class="lifecycle" aria-label="Booking lifecycle">${steps.map((step, index) =>
+      `<li${index === current ? ' aria-current="step"' : ""} class="${index < current ? "complete" : ""}">${statusNames[step]}</li>`
+    ).join("")}</ol>`;
   }
 
   function renderBooking(record, listings, inQueue) {
@@ -322,7 +352,8 @@
         <span class="badge ${status === DISPUTED ? "alert" : status === RESOLVED ? "good" : ""}">${statusNames[status]}</span></div>
       <div class="parties"><span>Owner ${addressLabel(booking.owner)}</span><span>Borrower ${addressLabel(booking.borrower)}</span>
         ${booking.ipfsEvidenceCID ? `<span>Dispute opened by ${addressLabel(booking.disputeOpenedBy)}</span>` : ""}</div>
-      <div class="booking-overview">
+      ${bookingProgress(booking)}
+      <div class="booking-overview${interactive ? " queue-overview" : ""}">
         <dl class="deadlines">${deadline("Pickup deadline", booking.pickupDeadline, status === BOOKED)}
           ${deadline("Return deadline", booking.returnDeadline, status <= IN_USE)}</dl>
         ${interactive ? "" : receipt(booking, award)}
@@ -737,7 +768,7 @@
     if (!record || record.item.status !== 0n || sameWallet(record.item.owner, state.wallet.account)) return;
     const { item, details } = record;
     openDialog("Book equipment", `<form id="book-form" data-id="${item.id}">
-      <p>${escape(metadataText(details?.title) || `Equipment #${item.id}`)}</p>
+      <p class="booking-item">${escape(metadataText(details?.title) || `Equipment #${item.id}`)}</p>
       <div class="presets">
         <button class="button secondary" type="button" data-action="demo">+2m / +10m Demo</button>
         <button class="button secondary" type="button" data-action="standard">+1h / +24h Standard</button>
@@ -751,7 +782,7 @@
         <div><dt>Rental fee</dt><dd>${money(item.rentalFee)}</dd></div>
         <div><dt>Security deposit</dt><dd>${money(item.deposit)}</dd></div>
       </dl>
-      <p class="notice">Total to lock <strong class="amount">${money(item.rentalFee + item.deposit)}</strong></p>
+      <p class="notice escrow-total">Total to lock <strong class="amount">${money(item.rentalFee + item.deposit)}</strong></p>
       <button class="button primary" type="submit">Book and fund escrow</button>
     </form>`, "book");
     setBookingDeadlines($("book-form"), 120, 600);
