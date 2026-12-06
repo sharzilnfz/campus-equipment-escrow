@@ -61,6 +61,14 @@ pnpm run serve
 
 Open `http://127.0.0.1:5173` in your browser.
 
+### 5. Optional: Seed studio demo gear & avatars
+
+Ready-to-upload Apple-style studio equipment photos (`cinema-camera-before.png`, `cinema-camera-return.png`, `cinema-camera-dispute.png`, `projector-4k.png`, `wireless-mic-kit.png`, `carbon-tripod.png`, and club emblems) live in `demo-assets/`. To populate the local Anvil instance with 2 registered clubs and 4 listings automatically:
+
+```bash
+pnpm run seed:demo
+```
+
 ## MetaMask Local Network Setup
 
 1. Open MetaMask and click **Add network** -> **Add a network manually**.
